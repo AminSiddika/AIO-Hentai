@@ -43,7 +43,7 @@ Every active source implements a latest section and is overridable in CloudStrea
 | Hentai-Moon | `HentaiMoon` | `hentaimoon` | https://hentai-moon.com | — |
 | HentaiOcean | `HentaiOcean` | `hentaiocean` | https://hentaiocean.com | 3 |
 | HentaiPlay | `HentaiPlay` | `hentaiplay` | https://hentaiplay.net | 8 |
-| HentaiSea | `HentaiSea` | `hentaisea` | https://hentaisea.com | 8 |
+| HentaiSea | `HentaiSea` | `hentaisea` | https://hentaisea.com | 7 |
 | HentaiSmile | `HentaiSmile` | `hentaismile` | https://www.hentaismile.com | — |
 | HentaiStream | `HentaiStream` | `hentaistream` | https://tube.hentaistream.com | — |
 | Hentaistream.tv | `HentaistreamTv` | `hentaistreamtv` | https://hentaistream.tv | 8 |
@@ -75,10 +75,10 @@ Every active source implements a latest section and is overridable in CloudStrea
 | Rule34Video | `Rule34Video` | `rule34video` | https://rule34video.com | — |
 | SexTB | `Sextb` | `sextb` | https://sextb.net | 3 |
 | SupJav | `Supjav` | `supjav` | https://supjav.com | 6 |
-| The JOI Database | `TheJoiDatabase` | `thejoidatabase` | https://www.the-joi-database.com | — |
+| The JOI Database | `TheJoiDatabase` | `thejoidatabase` | https://the-joi-database.com | — |
 | 3DHentai | `ThreeDHentai` | `threehentai` | https://3dhentai.it.com | — |
 | 91Porn | `P91` | `p91` | https://www.91porn.com | 6 |
-| AsianViral | `Asianviral` | `asianviral` | https://asianviral.net | — |
+| AsianViral | `Asianviral` | `asianviral` | https://asianviral.me | — |
 | AVPorner | `Avporner` | `avporner` | https://avporner.com | — |
 | UncensoredHentai | `UncensoredHentai` | `uncensoredhentai` | https://uncensoredhentai.xxx | 8 |
 | WatchAnimeHentai | `WatchAnimeHentai` | `watchanimehentai` | https://www.watchanimehentai.com | 1 |
@@ -121,7 +121,7 @@ These **50** sources expose static home-screen browse rows. Rows that returned z
 | `hentaimama` | 8 |
 | `hentaiocean` | 3 |
 | `hentaiplay` | 8 |
-| `hentaisea` | 8 |
+| `hentaisea` | 7 |
 | `hentaistreamtv` | 8 |
 | `hentaistube` | 1 |
 | `hentaitubeonline` | 7 |
@@ -157,6 +157,14 @@ These **50** sources expose static home-screen browse rows. Rows that returned z
 | `xvideos` | 26 |
 
 Distribution: **93** `/genre/`, **35** `/category/`, **24** `/tag/`, **10** `/genres/`, **8** `/en/genres/` (MissAV), **8** `/videos/category/` (AVPorner), **6** `/rule34/`, **5** `/hentai/`, **3** `/jav-*` (SexTB) — **192 total**.
+
+## Dead domains (check before re-adding)
+
+- **HentaiCity** (`hentaicity.com`) — every path redirects to `defendonlineprivacy.com/tx/` (parked domain).
+- **JAVTsunami** (`javtsunami.com`) — Cloudflare HTTP 526 (origin SSL down).
+
+HentaiYes (`https://hentaiyes.com`), AsianViral (`https://asianviral.me`) and The JOI
+Database (`https://the-joi-database.com`) moved domains and were updated in the scrapers.
 
 ## Removed in v3
 

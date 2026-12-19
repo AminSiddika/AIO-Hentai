@@ -13,7 +13,7 @@ plus one adapter per source.
 > `.cs3`). v8 added 91Porn, AsianViral, JavTsunami, Manko and AVPorner. v9 fixed
 > 91Porn's full listing and AVPorner's Popular + 8 category rows. v10 fixed missing
 > thumbnails across 11 providers. v11 adds XVideos, XNXX, xHamster, SpankBang and
-> TNAFlix with A-Z category rows. v12 adds A-Z rows for those five, regional mirror fallback (xvideos2/3, xnxx2/3/tv/xxx, spankbang.party), a JavGuru poster mirror and working AvPorner category rows. v13 adds PornXP, EPorner, PornTrex and YouPorn. v14 adds OK.XXX, JavBangers and 好色TV (Hsex). v15 fixes 91Porn's article.vitem card markup; v16 switches 91Porn rows to guest-playable lists; v17 reuses the WebView 91Porn session cookies for manually logged-in users.
+> TNAFlix with A-Z category rows. v12 adds A-Z rows for those five, regional mirror fallback (xvideos2/3, xnxx2/3/tv/xxx, spankbang.party), a JavGuru poster mirror and working AvPorner category rows. v13 adds PornXP, EPorner, PornTrex and YouPorn. v14 adds OK.XXX, JavBangers and 好色TV (Hsex). v15 fixes 91Porn's article.vitem card markup; v16 switches 91Porn rows to guest-playable lists; v17 reuses the WebView 91Porn session cookies for manually logged-in users. v18 fixes AsianViral (asianviral.me + packed spotiplay embed), The JOI Database (new /posts site + m3u8), HentaiSea (new template, /tag rows) and Hentai-Moon (watch-d5 redirect).
 
 ---
 
@@ -21,7 +21,7 @@ plus one adapter per source.
 
 | Item | Value |
 |---|---|
-| Plugin version | `17` (`AIO-Hentai/build.gradle.kts`) |
+| Plugin version | `18` (`AIO-Hentai/build.gradle.kts`) |
 | Providers registered | 85 |
 | Kotlin files | 180 (85 scrapers + 85 provider wrappers + 9 compat + 1 plugin) |
 | Genre rows | 50 sites, 487 rows |

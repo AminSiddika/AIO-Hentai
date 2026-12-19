@@ -21,7 +21,7 @@ class Asianviral : AnimeHttpSource() {
 
     override val name = "@JalebiBae - AsianViral"
     override val id: Long = 5517157753694810247L
-    override val baseUrl = "https://asianviral.net"
+    override val baseUrl = "https://asianviral.me"
     override val lang = "en"
     override val supportsLatest = true
 
@@ -102,18 +102,52 @@ class Asianviral : AnimeHttpSource() {
     override fun videoListParse(response: Response): List<Video> {
         val pageUrl = response.request.url.toString()
         val doc = response.asJsoup()
-        val iframe = doc.selectFirst("iframe[src*='playmogo.com/e/']")?.let {
-            it.absUrl("src").ifBlank { it.attr("src") }
-        }
-
+        val lazyIframes = doc.select("iframe[src*='/e/'], iframe[data-src*='/e/'], iframe[data-lazy-src*='/e/']")
+        val iframe = lazyIframes
+            .mapNotNull { f ->
+                listOf("src", "data-src", "data-lazy-src")
+                    .map { f.attr(it).trim() }
+                    .firstOrNull { it.isNotBlank() }
+            }
+            .firstOrNull()
         if (iframe != null) {
-            resolvePlaymogo(iframe, pageUrl).takeIf { it.isNotEmpty() }?.let { return it }
+            resolveEmbed(iframe, pageUrl).takeIf { it.isNotEmpty() }?.let { return it }
         }
 
         val direct = doc.select("video[src], video source[src]")
             .mapNotNull { it.absUrl("src").takeIf { url -> url.startsWith("http") } }
             .distinct()
         return direct.map { MediaVideo.create(it, "MP4", it) }
+    }
+
+    private fun resolveEmbed(embedUrl: String, referer: String): List<Video> {
+        if (embedUrl.contains("playmogo.com")) {
+            resolvePlaymogo(embedUrl, referer).takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        return resolveGeneric(embedUrl, referer)
+    }
+
+    private fun resolveGeneric(embedUrl: String, referer: String): List<Video> {
+        val raw = fetchText(embedUrl, referer) ?: return emptyList()
+        val html = unpackAll(raw).ifBlank { raw }
+        val urls = buildList {
+            EMBED_HLS.findAll(html).forEach { add(it.groupValues[1].replace("\\/", "/")) }
+            if (isEmpty()) EMBED_MP4.findAll(html).forEach { add(it.groupValues[1].replace("\\/", "/")) }
+        }.map { it.substringBefore('"') }.filter { it.startsWith("http") }.distinct()
+        if (urls.isNotEmpty()) {
+            val videoHeaders = headers.newBuilder().set("Referer", embedUrl).build()
+            return urls.map { MediaVideo.create(it, if (it.contains(".m3u8")) "HLS" else "MP4", it, videoHeaders) }
+        }
+
+        val pass = PASS.find(html)?.groupValues?.get(1) ?: return emptyList()
+        val token = TOKEN.find(html)?.groupValues?.get(1) ?: return emptyList()
+        val origin = Regex("""https?://[^/]+""").find(embedUrl)?.value ?: return emptyList()
+        val base = fetchText("$origin/pass_md5/$pass", "$origin/") ?: return emptyList()
+        if (!base.trim().startsWith("http")) return emptyList()
+        val suffix = (1..10).map { CHARS.random() }.joinToString("")
+        val url = base.trim() + suffix + "?token=$token&expiry=" + System.currentTimeMillis()
+        val headers = Headers.Builder().add("Referer", embedUrl).build()
+        return listOf(MediaVideo.create(url, "MP4", url, headers))
     }
 
     private fun resolvePlaymogo(embedUrl: String, referer: String): List<Video> {
@@ -128,6 +162,19 @@ class Asianviral : AnimeHttpSource() {
         val url = base.trim() + suffix + "?token=$token&expiry=" + System.currentTimeMillis()
         val headers = Headers.Builder().add("Referer", "https://playmogo.com/").build()
         return listOf(MediaVideo.create(url, "MP4", url, headers = headers))
+    }
+
+    private fun unpackAll(html: String): String = buildString {
+        for (match in PACKED.findAll(html)) {
+            val payload = match.groupValues[1]
+            val base = match.groupValues[2].toIntOrNull() ?: continue
+            val words = match.groupValues[4].split('|')
+            append(PACK_TOKEN.replace(payload) { token ->
+                val index = token.value.toIntOrNull(base)
+                if (index != null && index in words.indices) words[index] else token.value
+            })
+            append('\n')
+        }
     }
 
     private fun fetchText(url: String, referer: String?): String? = runCatching {
@@ -146,5 +193,12 @@ class Asianviral : AnimeHttpSource() {
         private const val CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
         private val PASS = Regex("""pass_md5/([^'"]+)""")
         private val TOKEN = Regex("""token=([A-Za-z0-9]+)""")
+        private val EMBED_HLS = Regex("""(?:file|hls|src)\s*[:=]\s*["']([^"']+\.m3u8[^"']*)["']""")
+        private val EMBED_MP4 = Regex("""(?:file|src)\s*[:=]\s*["']([^"']+\.mp4[^"']*)["']""")
+        private val PACKED = Regex(
+            """\}\('(.*?)',(\d+),(\d+),'(.*?)'\.split\('\|'\)""",
+            RegexOption.DOT_MATCHES_ALL,
+        )
+        private val PACK_TOKEN = Regex("""\b[0-9a-z]+\b""")
     }
 }

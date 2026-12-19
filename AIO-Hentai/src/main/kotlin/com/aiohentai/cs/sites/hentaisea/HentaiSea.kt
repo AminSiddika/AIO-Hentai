@@ -10,11 +10,8 @@ import com.aiohentai.cs.compat.Video
 import com.aiohentai.cs.compat.AnimeHttpSource
 import com.aiohentai.cs.compat.GET
 import com.aiohentai.cs.compat.asJsoup
-import okhttp3.FormBody
 import okhttp3.Request
 import okhttp3.Response
-import org.jsoup.Jsoup
-import java.net.URLDecoder
 import java.net.URLEncoder
 
 class HentaiSea : AnimeHttpSource() {
@@ -38,38 +35,45 @@ class HentaiSea : AnimeHttpSource() {
 
     override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
         val encoded = URLEncoder.encode(query, "UTF-8")
-        return GET("$baseUrl/?s=$encoded", headers)
+        val url = if (page <= 1) "$baseUrl/search?q=$encoded" else "$baseUrl/search?q=$encoded&page=$page"
+        return GET(url, headers)
     }
 
     override fun searchAnimeParse(response: Response): AnimesPage = parseList(response)
 
+    override fun genrePageUrl(path: String, page: Int): String {
+        val base = if (path.startsWith("http")) path else baseUrl.trimEnd('/') + "/" + path.trimStart('/')
+        return if (page <= 1) base else "$base?page=$page"
+    }
+
     private fun listUrl(page: Int): String =
-        if (page <= 1) "$baseUrl/videos/" else "$baseUrl/videos/page/$page/"
+        if (page <= 1) "$baseUrl/videos" else "$baseUrl/videos?page=$page"
 
     private fun parseList(response: Response): AnimesPage {
         val doc = response.asJsoup()
-        val items = doc.select("article.item")
-            .mapNotNull { article ->
-                val link = article.selectFirst("a[href*='/watch/']")
-                    ?: article.selectFirst("a[href*='/videos/']")
+        val items = doc.select("article.card")
+            .mapNotNull { card ->
+                val link = card.selectFirst("h3.card__title a[href]")
+                    ?: card.selectFirst("a.card__thumb[href]")
                     ?: return@mapNotNull null
                 val href = link.absUrl("href").ifBlank { link.attr("href") }
-                val img = article.selectFirst("img")
+                if (href.isBlank()) return@mapNotNull null
+                val img = card.selectFirst("img")
                 SAnime.create().apply {
                     setUrlWithoutDomain(href)
-                    title = article.selectFirst("h3")?.text()?.trim()
-                        ?: img?.attr("alt")?.trim().orEmpty()
-                    thumbnail_url = img?.absUrl("data-src")?.takeIf { it.isNotBlank() }
-                        ?: img?.absUrl("src")
+                    title = link.text().trim().ifBlank { img?.attr("alt")?.trim().orEmpty() }
+                    thumbnail_url = img?.absUrl("src")?.ifBlank { img.attr("srcset").substringBefore(' ').trim() }
                 }
             }
             .distinctBy { it.url }
 
-        val current = Regex("/videos/page/(\\d+)/").find(response.request.url.toString())
+        val current = Regex("[?&]page=(\\d+)").find(response.request.url.toString())
             ?.groupValues?.get(1)?.toIntOrNull() ?: 1
-        val hasNext = doc.select("a[href]").any {
-            it.attr("href").contains("/videos/page/${current + 1}/")
-        }
+        val hasNext = doc.select("nav.pager a[rel=next]").isNotEmpty() ||
+            doc.select("nav.pager a[href]").any { link ->
+                Regex("[?&]page=(\\d+)").find(link.attr("href"))
+                    ?.groupValues?.get(1)?.toIntOrNull()?.let { it > current } == true
+            }
         return AnimesPage(items, hasNext)
     }
 
@@ -78,8 +82,9 @@ class HentaiSea : AnimeHttpSource() {
         return SAnime.create().apply {
             title = doc.selectFirst("h1")?.text()?.trim().orEmpty()
             thumbnail_url = doc.selectFirst("meta[property=og:image]")?.attr("content")
-            genre = doc.select(".dt_mainmeta nav.genres a")
+            genre = doc.select("a[href^='/tag/']")
                 .map { it.text().trim() }
+                .filter { it.isNotEmpty() }
                 .distinct()
                 .joinToString(", ")
             description = doc.selectFirst("meta[name=description]")?.attr("content")
@@ -98,53 +103,14 @@ class HentaiSea : AnimeHttpSource() {
 
     override fun videoListParse(response: Response): List<Video> {
         val doc = response.asJsoup()
-        val option = doc.selectFirst("li.dooplay_player_option") ?: return emptyList()
-        val postId = option.attr("data-post").takeIf { it.isNotBlank() } ?: return emptyList()
-        val nume = option.attr("data-nume").ifBlank { "1" }
-        val type = option.attr("data-type").ifBlank { "movie" }
-
-        val body = FormBody.Builder()
-            .add("action", "doo_player_ajax")
-            .add("post", postId)
-            .add("nume", nume)
-            .add("type", type)
-            .build()
-        val request = Request.Builder()
-            .url("$baseUrl/wp-admin/admin-ajax.php")
-            .header("User-Agent", DESKTOP_UA)
-            .header("X-Requested-With", "XMLHttpRequest")
-            .header("Referer", response.request.url.toString())
-            .post(body)
-            .build()
-        val html = runCatching {
-            client.newCall(request).execute().use { it.body?.string().orEmpty() }
-        }.getOrNull() ?: return emptyList()
-
-        val iframe = Jsoup.parse(html).selectFirst("iframe[src]")?.attr("src")
-            ?.replace("&amp;", "&")
+        val player = doc.selectFirst("#player[data-src]")
+            ?: doc.selectFirst("[data-src][data-id]")
             ?: return emptyList()
-        val source = Regex("[?&]source=([^&]+)").find(iframe)?.groupValues?.get(1)
-
-        val playerHtml = fetchText(iframe, response.request.url.toString())
-        val signed = playerHtml?.let {
-            Regex("\"file\"\\s*:\\s*\"([^\"]+)\"").find(it)
-                ?.groupValues?.get(1)?.replace("\\/", "/")
-        }
-        val url = signed
-            ?: source?.let { URLDecoder.decode(it, "UTF-8") }
-            ?: return emptyList()
-        if (!url.startsWith("http")) return emptyList()
+        val src = player.attr("data-src").trim()
+        if (src.isBlank()) return emptyList()
+        val url = if (src.startsWith("http")) src else "$baseUrl/${src.trimStart('/')}"
         return listOf(proxyVideo(url, "MP4"))
     }
-
-    private fun fetchText(url: String, referer: String): String? = runCatching {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", DESKTOP_UA)
-            .header("Referer", referer)
-            .build()
-        client.newCall(request).execute().use { it.body?.string() }
-    }.getOrNull()
 
     private fun proxyVideo(url: String, label: String): Video {
         val videoHeaders = headers.newBuilder()

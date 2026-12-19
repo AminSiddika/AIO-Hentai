@@ -35,7 +35,8 @@ class HentaiMoon : AnimeHttpSource() {
 
     override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
         val encoded = URLEncoder.encode(query, "UTF-8")
-        return GET("$baseUrl/search/$encoded/", headers)
+        val url = if (page <= 1) "$baseUrl/search/?q=$encoded" else "$baseUrl/search/?q=$encoded&page=$page"
+        return GET(url, headers)
     }
 
     override fun searchAnimeParse(response: Response): AnimesPage = parseList(response, allowPaging = false)
@@ -64,9 +65,10 @@ class HentaiMoon : AnimeHttpSource() {
             .distinctBy { it.url }
 
         val current = pageFromUrl(response.request.url.toString())
-        val hasNext = allowPaging && doc.select(".pagination li.page a")
-            .mapNotNull { it.text().trim().toIntOrNull() }
-            .any { it > current }
+        val hasNext = allowPaging && doc.select(".pagination li.page a").any { link ->
+            Regex("/(?:latest-updates|top-rated)/(\\d+)/").find(link.attr("href"))
+                ?.groupValues?.get(1)?.toIntOrNull()?.let { it > current } == true
+        }
         return AnimesPage(items, hasNext)
     }
 
@@ -120,7 +122,7 @@ class HentaiMoon : AnimeHttpSource() {
     }
 
     private fun isPlayable(url: String?): Boolean =
-        !url.isNullOrBlank() && url.startsWith("http") && url.contains("/get_file/")
+        !url.isNullOrBlank() && url.startsWith("http") && (url.contains("/get_file/") || url.contains(".mp4"))
 
     companion object {
         private val VIDEO_URL = Regex("""video_url:\s*'([^']+)'""")
